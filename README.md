@@ -70,7 +70,7 @@ Open the address kit prints. Edit `index.md`, save, and the browser reloads with
 
 ### src/ and docs/
 
-You edit files in `src/`. `kit build` generates the site into `docs/`, which is the folder github pages serves.
+You edit files in `src/`. `kit build` generates the site into `docs/`. To get it online, either commit `docs/` and let github pages serve that folder, or let github build it, see [Publish with github actions](#publish-with-github-actions).
 
     mysite
      ├── docs                  generated, don't edit
@@ -158,6 +158,48 @@ In that folder, `kit` will run `v0.1.2`, even if a different version is installe
 - `kit.json` is only used from the folder where you run the kit command.
 - If the version can't be downloaded, kit stops with an error. It never uses another version instead.
 - If a `git pull` changes `kit.json`, restart `kit dev`. It keeps running as the version it started with, so it would build `docs/` with the old one.
+
+### Publish with github actions
+
+Github can build and publish the site for you, so that `docs/` isn't committed at all. That means no merge conflicts in generated files, and no need to remember to build before a commit. You can still use `kit dev` and `kit build` locally.
+
+The site needs a [`kit.json`](#pin-the-kit-version) and this file, `.github/workflows/github-pages.yml`:
+
+```yaml
+name: github pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  github-pages:
+    uses: learnpoint/kit/.github/workflows/github-pages.yml@github-pages-v1
+```
+
+- A push to `main` builds and publishes the site. If your default branch has another name, use that instead of `main`.
+- A pull request is only built, so you see errors before you merge.
+- The site is built from what's committed in `src/`, with the version in `kit.json`. There are no other settings.
+- If a build fails, nothing is published and the live site stays as it was.
+
+To move a site that commits `docs/` today:
+
+1. Add a `kit.json`. Run `kit build`, then `git status`. If files in `docs/` changed, commit and publish them first, so that you see the effect of that separately.
+2. Create a branch. Add the workflow file, and add `/docs/` to `.gitignore`. Then remove `docs/` from git (the files stay on your disk):
+
+       git rm -r --cached docs
+
+3. Open a pull request, and check that it builds.
+4. In the repo's settings on github, under Pages, change the source to "GitHub Actions". If the site has a custom domain, check that it's still set there, because github ignores the `CNAME` file from now on. Do this before you merge, otherwise github looks for a `docs/` folder that's gone.
+5. Merge, and check the live site.
+
+Other open branches that have changed `docs/` will get a merge conflict there one last time. Solve it by deleting `docs/` from the branch.
 
 
 ## Coming from piko

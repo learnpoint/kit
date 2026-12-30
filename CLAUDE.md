@@ -61,6 +61,14 @@ kit is a CLI tool written in Go.
 - `pin_test.go` runs real binaries with a pre-filled temporary cache.
 
 
+## GitHub Pages workflow
+
+- `.github/workflows/github-pages.yml` is a reusable workflow (`workflow_call` only) that sites call to build and publish, so they can gitignore `docs/`. PRs in the site's repo are built, pushes to its default branch are also published.
+- `kit.json` is required, and there are no inputs: `src/` and `kit.json` alone decide the output. It downloads exactly that kit release and verifies the checksum. Its version pattern must match `versionPattern` in `internal/pin`.
+- `docs/` is deleted before the build, so a committed `docs/` can't affect the result.
+- Sites reference it by a tag, `github-pages-v<n>`. Every change gets a new tag; a published tag is never moved. These tags are separate from kit's versions and must not start with `v`, which triggers `release.yml`. When releasing one, update the version in README.md.
+
+
 ## Structure
 
 - The `main` package lives at the repository root.

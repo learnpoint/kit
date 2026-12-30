@@ -1,0 +1,86 @@
+# Builds a site with kit and publishes it to GitHub Pages. Sites call this
+# workflow from their own repo, so the code, the events and the permissions
+# below are the site's, not kit's. See "Publish with github actions" in
+# README.md.
+#
+# Don't add inputs that affect the build: src/ and kit.json alone decide the
+# output, so that a local build gives the same site.
+name: github pages
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the kit version in kit.json
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          example='for example { "version": "v0.2.0" }'
+          [ -f kit.json ] ||
+            fail "No kit.json found. Add one with the kit version this site should be built with, $example."
+          version=$(jq -r .version kit.json) ||
+            fail "Could not read kit.json. It must contain the kit version, $example."
+          # The same rule as versionPattern in internal/pin.
+          pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z]+([.-][0-9a-z]+)*)?$'
+          [[ "$version" =~ $pattern ]] ||
+            fail "The version in kit.json must be an exact kit release, $example."
+
+          archive=kit_linux_amd64.tar.gz
+          base_url="https://github.com/learnpoint/kit/releases/download/$version"
+          mkdir "$RUNNER_TEMP/kit"
+          cd "$RUNNER_TEMP/kit"
+          for file in "$archive" checksums.txt; do
+            curl -fsSL --retry 3 -o "$file" "$base_url/$file" ||
+              fail "Could not download $file for kit $version. Is it a published release?"
+          done
+          sha256sum --check --ignore-missing checksums.txt ||
+            fail "Could not verify the download of kit $version."
+          tar -xzf "$archive" kit
+
+      - name: Build
+        run: |
+          # A committed docs/ must never affect the result.
+          rm -rf docs
+          "$RUNNER_TEMP/kit/kit" build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+          # Left out by default, but a site can need them, like .well-known.
+          include-hidden-files: true
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # Never cancel a publish that has started. Of the waiting ones, github
+    # keeps only the newest.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
