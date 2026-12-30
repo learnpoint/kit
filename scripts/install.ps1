@@ -107,7 +107,9 @@
             $env:Path = "$env:Path;$installDir"
         }
 
-        Write-Host "Installed $(& $exe version) to $exe"
+        # In a folder with a kit.json, version prints more than the installed version.
+        $installed = (@(& $exe version)[0] -split ' ')[0]
+        Write-Host "Installed $installed to $exe"
     } catch {
         # Never 'exit' here: under iex it would close the user's PowerShell window.
         Write-Host "kit install: $($_.Exception.Message)" -ForegroundColor Red

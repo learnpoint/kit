@@ -42,9 +42,23 @@ kit is a CLI tool written in Go.
     - Watches only `src/` with `internal/watch`. Rebuilds run inside the watcher's callback, so they never overlap. The watcher ignores dotfiles, editor temp files and `node_modules` folders, which build still copies, so a change to only such a file doesn't rebuild until something else changes.
     - Reloads browsers only when a build wrote or deleted at least one file. There is no watcher on `docs/`: build's counts are the signal (`build.Result`).
     - Build errors are printed, `docs/` stays as it was (build is all or nothing), nothing reloads. A failed first build still starts the server and watcher. After each build, it prints build's own lines (via `build.Print`).
-- `kit version`: prints the version. It is set at build time with `-ldflags "-X main.version=vX.Y.Z"` (the `version` variable in `main.go`; release builds inject the git tag, `v` included). Without it, the output is `dev`.
+- `kit version`: prints the version. In a folder with a `kit.json`, it prints `<version> (installed)` and then `<version> (from kit.json)`, without downloading anything. The install scripts read the first word of the first line. The version is set at build time with `-ldflags "-X main.version=vX.Y.Z"` (the `version` variable in `main.go`; release builds inject the git tag, `v` included). Without it, the output is `dev`.
 - `kit help`: prints help documentation.
 - `kit upgrade`: self-upgrades the cli from the latest GitHub release (`releases/latest` tag; refuses on `dev`; plain inequality, no semver). Downloads the archive for GOOS/GOARCH and `checksums.txt` for that exact tag, verifies the sha256, and swaps the executable via a temp file next to it. On windows the running exe is renamed to `kit.exe.old` first; a leftover `.old` is removed on the next upgrade run.
+
+
+## Version pinning (kit.json)
+
+- In a folder with a `kit.json` (`{ "version": "v0.1.2" }`), every command runs as that version (`internal/pin`). Only `version` and `upgrade`, and their aliases, always use the installed kit. `main.go` calls `pin.Run` before it looks up the command, so commands and flags this kit doesn't know are passed on.
+- Only the current folder is checked, not its parents.
+- `version` must be an exact release (`versionPattern`; pre-releases in lowercase). Unknown settings are ignored, because the site's version may be newer than the installed one. An invalid `kit.json` is an error for every command except `upgrade`; `version` prints the installed version first.
+- Prints `Using kit <version> (from kit.json)` once, to stdout, also when it is the running version. The launched kit doesn't print it again.
+- A development build (`dev`) ignores `kit.json` without reading it, and says so.
+- Versions are cached in `os.UserCacheDir()/kit/<version>/kit_<goos>_<goarch>[.exe]`. They are downloaded with `upgrade.Release` (the same code as `kit upgrade`), verified, and renamed into place, so parallel downloads need no lock. On Windows an existing file is never replaced (`moveFile`), because another kit may be starting it. Cached files aren't verified again. Any failure is an error; another version is never used.
+- On macOS and Linux, the other version replaces the process (`syscall.Exec`). On Windows it is a child process: both get Ctrl+C from the console, the parent ignores it and passes on the exit code.
+- `KIT_LAUNCHED_VERSION` is set for the launched kit. A kit that sees it never launches another, and stops if its own version differs.
+- Installed launchers start all later releases. Don't change the meaning of `version` in `kit.json`, the arguments or `KIT_LAUNCHED_VERSION`.
+- `pin_test.go` runs real binaries with a pre-filled temporary cache.
 
 
 ## Structure

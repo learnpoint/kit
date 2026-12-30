@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,9 +15,11 @@ import (
 )
 
 const (
-	latestURL   = "https://api.github.com/repos/learnpoint/kit/releases/latest"
-	downloadURL = "https://github.com/learnpoint/kit/releases/download"
-	httpTimeout = 2 * time.Minute
+	latestURL = "https://api.github.com/repos/learnpoint/kit/releases/latest"
+	// DownloadURL is the base URL for release assets, followed by /<tag>/<file>.
+	DownloadURL = "https://github.com/learnpoint/kit/releases/download"
+	// HTTPTimeout covers one whole request, including the download.
+	HTTPTimeout = 2 * time.Minute
 )
 
 func Command(v string) cli.Command {
@@ -35,8 +36,9 @@ func Command(v string) cli.Command {
 func printHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: kit upgrade
 
-Replace kit with the latest release from GitHub.
+Replace the installed kit with the latest release from GitHub.
 The download is verified against the release checksums.
+A kit.json in the current folder is not used or changed.
 
 Also available as: kit update
 `)
@@ -64,10 +66,10 @@ func run(v string, args []string, stdout, stderr io.Writer) int {
 	opts := options{
 		current:     v,
 		latestURL:   latestURL,
-		downloadURL: downloadURL,
+		downloadURL: DownloadURL,
 		goos:        runtime.GOOS,
 		goarch:      runtime.GOARCH,
-		client:      &http.Client{Timeout: httpTimeout},
+		client:      &http.Client{Timeout: HTTPTimeout},
 	}
 	// A dev build is refused before touching the executable or the network.
 	if v != "dev" {
@@ -118,26 +120,16 @@ func upgrade(opts options, stdout io.Writer) error {
 
 	// The exact tag rather than releases/latest, so the files can't come from
 	// a release published after the tag lookup.
-	base := opts.downloadURL + "/" + url.PathEscape(latest) + "/"
-	asset := assetName(opts.goos, opts.goarch)
-
-	checksums, err := download(opts.client, base+"checksums.txt", userAgent)
+	bin, err := Release{
+		Tag:         latest,
+		DownloadURL: opts.downloadURL,
+		GOOS:        opts.goos,
+		GOARCH:      opts.goarch,
+		UserAgent:   userAgent,
+		Client:      opts.client,
+	}.Binary()
 	if err != nil {
 		return err
-	}
-	archive, err := download(opts.client, base+asset, userAgent)
-	if errors.Is(err, errNotFound) {
-		return fmt.Errorf("no release build for %s/%s in %s", opts.goos, opts.goarch, latest)
-	}
-	if err != nil {
-		return err
-	}
-	if err := verify(archive, checksums, asset); err != nil {
-		return err
-	}
-	bin, err := extract(archive, opts.goos)
-	if err != nil {
-		return fmt.Errorf("extracting %s: %w", asset, err)
 	}
 
 	if err := replaceExecutable(opts.exe, bin, opts.goos == "windows"); err != nil {

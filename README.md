@@ -144,6 +144,21 @@ Inside the include, props and the page's frontmatter variables are available as 
 
 Keep your `CNAME` file in `src/`. It's copied to `docs/` like any other file, so it survives a rebuild.
 
+### Pin the kit version
+
+You can pin a version of kit inside a project (folder), so that everyone working on it runs the same version. Add a `kit.json` in the project folder:
+
+    { "version": "v0.1.2" }
+
+In that folder, `kit` will run `v0.1.2`, even if a different version is installed. The pinned version will be downloaded and cached automatically. The installed version of kit won't change.
+
+- Pinning requires an installed version of `v0.2.0` or later. Older versions will ignore `kit.json`.
+- `version` must be an exact release. Pinning does not support ranges or "latest".
+- `kit version` and `kit upgrade` always use the installed kit (not the pinned version). `kit version` will display both versions.
+- `kit.json` is only used from the folder where you run the kit command.
+- If the version can't be downloaded, kit stops with an error. It never uses another version instead.
+- If a `git pull` changes `kit.json`, restart `kit dev`. It keeps running as the version it started with, so it would build `docs/` with the old one.
+
 
 ## Coming from piko
 

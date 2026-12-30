@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -22,6 +23,46 @@ import (
 const maxSize = 100 << 20
 
 var errNotFound = errors.New("not found")
+
+// Release is the build of one kit release for one platform.
+type Release struct {
+	Tag         string
+	DownloadURL string // base URL for release assets, followed by /<tag>/<file>
+	GOOS        string
+	GOARCH      string
+	UserAgent   string
+	Client      *http.Client
+}
+
+// Binary downloads the release, verifies its checksum and returns the
+// contents of the kit executable.
+func (r Release) Binary() ([]byte, error) {
+	base := r.DownloadURL + "/" + url.PathEscape(r.Tag) + "/"
+	asset := assetName(r.GOOS, r.GOARCH)
+
+	checksums, err := download(r.Client, base+"checksums.txt", r.UserAgent)
+	if errors.Is(err, errNotFound) {
+		return nil, fmt.Errorf("release %s not found: %w", r.Tag, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	archive, err := download(r.Client, base+asset, r.UserAgent)
+	if errors.Is(err, errNotFound) {
+		return nil, fmt.Errorf("no release build for %s/%s in %s", r.GOOS, r.GOARCH, r.Tag)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := verify(archive, checksums, asset); err != nil {
+		return nil, err
+	}
+	bin, err := extract(archive, r.GOOS)
+	if err != nil {
+		return nil, fmt.Errorf("extracting %s: %w", asset, err)
+	}
+	return bin, nil
+}
 
 func latestTag(client *http.Client, url, userAgent string) (string, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)

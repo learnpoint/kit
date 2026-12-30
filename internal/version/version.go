@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/learnpoint/kit/internal/cli"
+	"github.com/learnpoint/kit/internal/pin"
 )
 
 func Command(v string) cli.Command {
@@ -23,7 +24,8 @@ func Command(v string) cli.Command {
 func printHelp(w io.Writer) {
 	fmt.Fprint(w, `Usage: kit version
 
-Print the version of kit.
+Print the version of the installed kit. In a folder with a kit.json,
+print the version it asks for too.
 
 Also available as: kit -v, kit --version
 `)
@@ -48,6 +50,21 @@ func run(v string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	fmt.Fprintln(stdout, v)
+	pinned, err := pin.Version(".")
+	if err != nil {
+		fmt.Fprintf(stdout, "%s (installed)\n", v)
+		fmt.Fprintf(stderr, "kit version: %v\n", err)
+		return 1
+	}
+	if pinned == "" {
+		fmt.Fprintln(stdout, v)
+		return 0
+	}
+	fmt.Fprintf(stdout, "%s (installed)\n", v)
+	if v == "dev" {
+		fmt.Fprintf(stdout, "%s (from kit.json, ignored by a development build)\n", pinned)
+		return 0
+	}
+	fmt.Fprintf(stdout, "%s (from kit.json)\n", pinned)
 	return 0
 }

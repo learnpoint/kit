@@ -60,10 +60,14 @@ Push a version tag. The github workflow (`.github/workflows/release.yml`) will b
 
 Tags containing a `-` (like `v0.0.1-test`) are published as pre-releases.
 
+Avoid reusing a version tag that has been published, even after deleting the release. Release a new version instead. Sites can pin a version in `kit.json`, and kit caches each version it downloads without checking it again. If a tag is reused, some people keep the old binary while others get the new one, and the same site can build differently.
+
 The release workflow first runs the CI checks on linux, windows and macos. If any of them fail, nothing is published, so there is no release to delete, only the tag (step 2 in [Deleting a release](#deleting-a-release)). Then fix the problem and tag again.
 
 
 ## Deleting a release
+
+Sites that pin the deleted version stop working for everyone who doesn't have it cached. Don't reuse the tag, see [Releasing](#releasing).
 
 1. On github, open Releases, open the release and delete it.
 2. Delete the tag on github and locally:

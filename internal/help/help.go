@@ -28,6 +28,7 @@ func Usage(w io.Writer, cmds []cli.Command) {
 		fmt.Fprintf(w, "  %-9s %s\n", c.Name, c.Summary)
 	}
 	fmt.Fprint(w, "\nRun \"kit help <command>\" for details on a command.\n")
+	fmt.Fprint(w, "In a folder with a kit.json, all commands except version and upgrade\nrun as the kit version it asks for.\n")
 }
 
 func printHelp(w io.Writer) {

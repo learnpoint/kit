@@ -78,7 +78,9 @@ main() {
 	chmod 755 "$bin_dir/kit.tmp"
 	mv -f "$bin_dir/kit.tmp" "$bin_dir/kit" || fail "could not install to $bin_dir/kit"
 
-	echo "Installed $("$bin_dir/kit" version) to $bin_dir/kit"
+	# In a folder with a kit.json, version prints more than the installed version.
+	installed="$("$bin_dir/kit" version | awk 'NR == 1 { print $1 }')"
+	echo "Installed $installed to $bin_dir/kit"
 
 	case ":$PATH:" in
 	*":$bin_dir:"*) ;;
